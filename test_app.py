@@ -1,8 +1,9 @@
 import unittest, io, json
 from unittest.mock import patch
-from app import PageText, public_target, PageError, summarize, Handler, ThreadingHTTPServer
+from app import PageText, public_target, PageError, summarize, scrape, Handler, ThreadingHTTPServer
 import threading
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 from urllib.error import HTTPError
 class Tests(unittest.TestCase):
     def test_extract(self):
@@ -53,4 +54,21 @@ class Tests(unittest.TestCase):
             with self.assertRaises(HTTPError) as err: urlopen(req,timeout=3)
             self.assertEqual(err.exception.code,400)
         finally: server.shutdown();server.server_close();worker.join(timeout=3)
+    @patch('app.public_target',return_value=(urlsplit('https://example.com'),'example.com',443,'93.184.215.14'))
+    @patch('app.PinnedHTTPS')
+    def test_large_html(self,connection,target):
+        response=connection.return_value.getresponse.return_value
+        response.status=200;response.getheader.return_value='text/html'
+        response.read.return_value=b'<script>'+b'x'*1100000+b'</script><main>'+b'Readable article text. '*15+b'</main>'
+        self.assertIn('Readable article',scrape('https://example.com'))
+        response.read.assert_called_once_with(5000001)
+        response.read.return_value=b'x'*5000001
+        with self.assertRaisesRegex(PageError,'5 MB'): scrape('https://example.com')
+    @patch('app.public_target',return_value=(urlsplit('https://example.com'),'example.com',443,'93.184.215.14'))
+    @patch('app.PinnedHTTPS')
+    def test_blocked_source(self,connection,target):
+        response=connection.return_value.getresponse.return_value
+        for code,message in [(403,'restricts automated access'),(404,'not found'),(429,'rate-limiting'),(503,'temporarily unavailable')]:
+            response.status=code
+            with self.subTest(code=code), self.assertRaisesRegex(PageError,message): scrape('https://example.com')
 if __name__=='__main__': unittest.main()
