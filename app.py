@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).parent
-MAX_BYTES = 1_000_000
+MAX_BYTES = 5_000_000
 MAX_TEXT = 18_000
 
 class PageError(Exception): pass
@@ -77,16 +77,21 @@ def scrape(url, metadata=False):
                 loc=res.getheader('Location')
                 if not loc: raise PageError('Invalid website redirect.')
                 url=urljoin(url,loc); continue
+            if res.status in (401,403): raise PageError('This website restricts automated access. Try another public article.')
+            if res.status==404: raise PageError('The requested webpage was not found. Check the URL.')
+            if res.status==429: raise PageError('The source website is rate-limiting requests. Try again later or choose another article.')
+            if 500<=res.status<600: raise PageError('The source website is temporarily unavailable. Try again later.')
             if not 200<=res.status<300: raise PageError(f'Website returned HTTP {res.status}.')
             if 'text/html' not in (res.getheader('Content-Type') or '').lower(): raise PageError('Only HTML webpages are supported.')
             raw=res.read(MAX_BYTES+1)
-            if len(raw)>MAX_BYTES: raise PageError('Webpage exceeds the 1 MB limit.')
+            if len(raw)>MAX_BYTES: raise PageError('This webpage exceeds the 5 MB download limit. Try a smaller article.')
             parser=PageText(); parser.feed(raw.decode('utf-8',errors='replace')); text=parser.text()
             if len(text)<80: raise PageError('Not enough readable HTML text. Try a static article.')
             if metadata:
                 return {'text':text,'title':parser.title() or host,'source_url':url,'source_words':len(text.split()),'truncated':len(parser.full_text())>MAX_TEXT}
             return text
-        except (OSError,http.client.HTTPException,UnicodeError) as exc: raise PageError('Could not retrieve the webpage.') from exc
+        except TimeoutError as exc: raise PageError('The source website took too long to respond. Try again or choose another article.') from exc
+        except (OSError,http.client.HTTPException,UnicodeError) as exc: raise PageError('Could not retrieve the webpage. Check the URL or try another article.') from exc
         finally: conn.close()
     raise PageError('Too many website redirects.')
 
