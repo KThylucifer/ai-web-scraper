@@ -2,6 +2,13 @@
 
 A full-stack practice implementation for a web-scraping assignment: Python standard-library backend, vanilla HTML/CSS/JavaScript frontend, and Google Gemini Developer API. AI-assisted implementation; review and understand the code before presenting it as your work.
 
+## Features
+
+- Responsive interface, light/dark theme, sample article shortcuts and accessible loading/error messages.
+- Three summary lengths, source title/link, input and summary word counts, word reduction and backend processing time.
+- Copy or export the summary as plain text. Long pages are explicitly marked when only the first 18,000 extracted characters are sent to Gemini.
+- No user account or database required.
+
 ## Run locally
 
 1. Install Python 3.11 or newer. No third-party packages required.
@@ -24,6 +31,12 @@ Use a separate service and preferably a separate billing-enabled Google Cloud pr
 The service uses minimum zero instances, maximum one instance, 256 MiB memory and a 90-second timeout. These limits reduce but do not eliminate billing and abuse risk. Cloud Run, Cloud Build, Artifact Registry, Secret Manager and network traffic can incur charges. Remove the service, build artifacts and secret when no longer needed.
 
 Default model: `gemini-3.5-flash-lite`, configurable with `GEMINI_MODEL`. Use an eligible free-tier AI Studio project; do not enable paid AI billing for this assessment.
+
+## Updating the existing Cloud Run service
+
+From the cloned repository in Cloud Shell, run `git pull --ff-only`, then `python3 -m unittest -v`. After passing tests, redeploy using `bash deploy-cloud-run.sh YOUR_PROJECT_ID`. The same service name and URL are retained. The existing secret is reused. Verify the browser UI with https://www.w3.org/DesignIssues/LinkedData.html and https://www.w3.org/TR/cooluris/; these public HTML examples are also linked in the interface. Check the returned summary against the source, and verify invalid URLs are rejected.
+
+The JSON API accepts `url` and optional `length` (`brief`, `standard`, or `detailed`); the response includes summary text, source title and URL, input and output word counts, input truncation status and processing time. Unit tests mock external dependencies; live tests need actual network and Gemini credentials.
 
 ## Limitations
 
