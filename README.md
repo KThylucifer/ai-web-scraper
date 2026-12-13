@@ -6,7 +6,7 @@ A full-stack practice implementation for a web-scraping assignment: Python stand
 
 - Responsive interface, light/dark theme, sample article shortcuts and accessible loading/error messages.
 - Three summary lengths, source title/link, input and summary word counts, word reduction and backend processing time.
-- Copy or export the summary as plain text. Long pages are explicitly marked when only the first 18,000 extracted characters are sent to Gemini.
+- Copy or export the summary as plain text. Long pages are explicitly marked when only the first 100,000 extracted characters are sent to Gemini.
 - No user account or database required.
 
 ## Run locally
@@ -18,7 +18,7 @@ A full-stack practice implementation for a web-scraping assignment: Python stand
 
 ## Architecture
 
-Browser → POST `/api/summarize` → validated outbound HTTP(S) → HTML parser → Gemini API → JSON summary → browser. `GET /healthz` checks server availability, not AI inference. Scraping excludes common non-content elements, prefers article/main content, and caps HTML downloads at 5 MB and AI input at 18,000 extracted characters. Redirects are checked, only public IPs are accepted, and connections use a validated IP with hostname certificate verification for HTTPS. Model instructions treat page text as untrusted data. API secrets stay server-side. The per-process request limit is not production-grade abuse prevention.
+Browser → POST `/api/summarize` → validated outbound HTTP(S) → HTML parser → Gemini API → JSON summary → browser. `GET /healthz` checks server availability, not AI inference. Scraping excludes common non-content elements, prefers article/main content, and caps HTML downloads at 5 MB and AI input at 100,000 extracted characters. Redirects are checked, only public IPs are accepted, and connections use a validated IP with hostname certificate verification for HTTPS. Model instructions treat page text as untrusted data. API secrets stay server-side. The demo admits at most 3 requests per minute and 50 per rolling 24 hours per running process, including failed scrape attempts. These counters reset when an instance restarts or scales to zero; this is a best-effort throttle, not a durable project-wide quota or spending cap. Each successful summary uses one generation call, with no automatic retries or extra token-counting calls. Actual token usage varies by text and language.
 
 ## Deploy to Google Cloud Run
 
