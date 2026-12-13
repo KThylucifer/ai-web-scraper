@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 
 ROOT = Path(__file__).parent
 MAX_BYTES = 5_000_000
-MAX_TEXT = 18_000
+MAX_TEXT = 100_000
 
 class PageError(Exception): pass
 
@@ -119,8 +119,8 @@ def summarize(text, length='standard'):
 lock=threading.Lock(); calls=[]
 def permit():
     with lock:
-        now=time.monotonic(); calls[:]=[t for t in calls if now-t<60]
-        if len(calls)>=5: return False
+        now=time.monotonic(); calls[:]=[t for t in calls if now-t<86400]
+        if len(calls)>=50 or sum(now-t<60 for t in calls)>=3: return False
         calls.append(now); return True
 
 class Handler(BaseHTTPRequestHandler):
@@ -142,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
             length=data.get('length','standard')
             if not isinstance(url,str) or not isinstance(length,str) or length not in SUMMARY_FORMATS: raise ValueError()
         except (ValueError,KeyError,TypeError,OSError): return self.reply(400,{'error':'Send a valid URL and supported summary length in JSON.'})
-        if not permit(): return self.reply(429,{'error':'Too many requests. Please retry in a minute.'})
+        if not permit(): return self.reply(429,{'error':'Demo usage limit reached (3 requests/minute or 50 per rolling 24 hours per running instance). Try again later.'})
         try:
             started=time.monotonic()
             page=scrape(url.strip(),metadata=True)
