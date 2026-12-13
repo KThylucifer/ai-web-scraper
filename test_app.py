@@ -1,6 +1,6 @@
 import unittest, io, json
 from unittest.mock import patch
-from app import PageText, public_target, PageError, summarize, scrape, Handler, ThreadingHTTPServer
+from app import PageText, public_target, PageError, summarize, scrape, permit, Handler, ThreadingHTTPServer
 import threading
 from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
@@ -26,9 +26,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(p.title(),'Example & Article')
         self.assertNotIn('Example & Article',p.text())
     def test_input_limit(self):
-        p=PageText(); p.feed('<article>'+('word '*5000)+'</article>')
+        p=PageText(); p.feed('<article>'+('word '*25000)+'</article>')
         self.assertGreater(len(p.full_text()),len(p.text()))
-        self.assertEqual(len(p.text()),18000)
+        self.assertEqual(len(p.text()),100000)
     @patch.dict('os.environ',{'GEMINI_API_KEY':'test-only-not-a-real-key'})
     @patch('app.urlopen')
     def test_summary_length(self,mock):
@@ -71,4 +71,14 @@ class Tests(unittest.TestCase):
         for code,message in [(403,'restricts automated access'),(404,'not found'),(429,'rate-limiting'),(503,'temporarily unavailable')]:
             response.status=code
             with self.subTest(code=code), self.assertRaisesRegex(PageError,message): scrape('https://example.com')
+    def test_demo_rate_limit(self):
+        with patch('app.calls',[]), patch('app.time.monotonic',return_value=100000):
+            self.assertTrue(permit())
+            self.assertTrue(permit())
+            self.assertTrue(permit())
+            self.assertFalse(permit())
+        with patch('app.calls',[100000-i*61 for i in range(1,51)]), patch('app.time.monotonic',return_value=100000):
+            self.assertFalse(permit())
+        with patch('app.calls',[100000-86401]*50), patch('app.time.monotonic',return_value=100000):
+            self.assertTrue(permit())
 if __name__=='__main__': unittest.main()
