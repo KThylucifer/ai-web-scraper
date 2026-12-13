@@ -18,7 +18,7 @@ A full-stack practice implementation for a web-scraping assignment: Python stand
 
 ## Architecture
 
-Browser → POST `/api/summarize` → validated outbound HTTP(S) → HTML parser → Gemini API → JSON summary → browser. `GET /healthz` checks server availability, not AI inference. Scraping excludes common non-content elements, prefers article/main content, and caps page and AI input sizes. Redirects are checked, only public IPs are accepted, and connections use a validated IP with hostname certificate verification for HTTPS. Model instructions treat page text as untrusted data. API secrets stay server-side. The per-process request limit is not production-grade abuse prevention.
+Browser → POST `/api/summarize` → validated outbound HTTP(S) → HTML parser → Gemini API → JSON summary → browser. `GET /healthz` checks server availability, not AI inference. Scraping excludes common non-content elements, prefers article/main content, and caps HTML downloads at 5 MB and AI input at 18,000 extracted characters. Redirects are checked, only public IPs are accepted, and connections use a validated IP with hostname certificate verification for HTTPS. Model instructions treat page text as untrusted data. API secrets stay server-side. The per-process request limit is not production-grade abuse prevention.
 
 ## Deploy to Google Cloud Run
 
@@ -34,7 +34,7 @@ Default model: `gemini-3.5-flash-lite`, configurable with `GEMINI_MODEL`. Use an
 
 ## Updating the existing Cloud Run service
 
-From the cloned repository in Cloud Shell, run `git pull --ff-only`, then `python3 -m unittest -v`. After passing tests, redeploy using `bash deploy-cloud-run.sh YOUR_PROJECT_ID`. The same service name and URL are retained. The existing secret is reused. Verify the browser UI with https://www.w3.org/DesignIssues/LinkedData.html and https://www.w3.org/TR/cooluris/; these public HTML examples are also linked in the interface. Check the returned summary against the source, and verify invalid URLs are rejected.
+From the cloned repository in Cloud Shell, run `git pull --ff-only`, then `python3 -m unittest -v`. After passing tests, redeploy using `bash deploy-cloud-run.sh YOUR_PROJECT_ID`. The same service name and URL are retained. The existing secret is reused. Verify the browser UI with https://www.w3.org/DesignIssues/LinkedData.html and https://www.w3.org/TR/cooluris/; these public HTML examples are also linked in the interface. Also test https://en.wikipedia.org/wiki/Game_theory after increasing the download limit. Check the returned summary against the source, and verify invalid URLs are rejected.
 
 The JSON API accepts `url` and optional `length` (`brief`, `standard`, or `detailed`); the response includes summary text, source title and URL, input and output word counts, input truncation status and processing time. Unit tests mock external dependencies; live tests need actual network and Gemini credentials.
 
